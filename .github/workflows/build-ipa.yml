@@ -1,0 +1,88 @@
+name: Build unsigned IPA
+
+# Compiles the Unity iOS Xcode export (uploaded as the "Build_iOS.tar.gz"
+# asset of release `source`) into an unsigned .ipa on a macOS runner.
+# The .ipa is signed and installed on the iPhone later from Windows (Sideloadly).
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner label (arm64 runners may queue for a long time)
+        default: macos-15-intel
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-26
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Download Xcode project
+        run: |
+          gh release download source --repo "$GITHUB_REPOSITORY" --pattern Build_iOS.tar.gz --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/Build_iOS.tar.gz" -C "$RUNNER_TEMP"
+
+      - name: Archive (no code signing)
+        working-directory: ${{ runner.temp }}/Build_iOS
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/ARTataSurya.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|warning: .*il2cpp|\*\* ARCHIVE" || true
+          test -d "$RUNNER_TEMP/ARTataSurya.xcarchive/Products/Applications"
+
+      - name: Package IPA
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir -p Payload
+          cp -R ARTataSurya.xcarchive/Products/Applications/*.app Payload/
+          APP=$(ls -d Payload/*.app)
+          # UnityRuntime is a static library merged into UnityFramework; Xcode still
+          # embeds a leftover stub carrying Unity's signature, which iOS rejects
+          # (0xe8008001) after re-signing. Drop it only if nothing links it.
+          if [ -d "$APP/Frameworks/UnityRuntime.framework" ]; then
+            if otool -L "$APP/Frameworks/UnityFramework.framework/UnityFramework" "$APP/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")" | grep -q UnityRuntime; then
+              echo "UnityRuntime is linked dynamically; keeping it"
+            else
+              rm -rf "$APP/Frameworks/UnityRuntime.framework"
+            fi
+          fi
+          ls Payload "$APP/Frameworks"
+          zip -qry ARTataSurya.ipa Payload
+          ls -lh ARTataSurya.ipa
+
+      - name: Publish IPA to release "ipa"
+        run: |
+          gh release view ipa --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create ipa --repo "$GITHUB_REPOSITORY" --title "Unsigned IPA" --notes "Unsigned build. Sign and install with Sideloadly."
+          gh release upload ipa "$RUNNER_TEMP/ARTataSurya.ipa" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
