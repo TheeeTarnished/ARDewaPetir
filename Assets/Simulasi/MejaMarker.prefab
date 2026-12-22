@@ -47,7 +47,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.XR.Simulation::UnityEngine.XR.Simulation.SimulationEnvironment
   m_CameraStartingPose:
-    position: {x: 0, y: 0.42, z: -0.4}
+    position: {x: 0, y: 0.37, z: -0.33}
     rotation: {x: 0.3665012, y: 0, z: 0, w: 0.9304176}
   m_CameraMovementBounds:
     m_Center: {x: 0, y: 1, z: 0}
@@ -209,8 +209,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c39bb24e2bd7a482ca08117fb44b8e44, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.XR.Simulation::UnityEngine.XR.Simulation.SimulatedTrackedImage
-  m_Image: {fileID: 2800000, guid: 2b8a4727502c7a74096d277c24478786, type: 3}
-  m_ImagePhysicalSizeMeters: {x: 0.2, y: 0.2}
+  m_Image: {fileID: 2800000, guid: bb49f999241c0244e8a7c18544871c97, type: 3}
+  m_ImagePhysicalSizeMeters: {x: 0.1, y: 0.1}
   m_QuadMesh: {fileID: 0}
   m_QuadMaterial: {fileID: 0}
   m_QuadMeshFilter: {fileID: 7610688173936796120}

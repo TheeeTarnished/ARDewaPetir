@@ -1,34 +1,33 @@
-# AR Tata Surya
+# AR Guntara
 
-Aplikasi AR berbasis marker. Saat kamera HP diarahkan ke marker, tata surya mini muncul di atasnya: 8 planet mengorbit Matahari, dan setiap planet bisa disentuh untuk melihat faktanya.
+Aplikasi AR berbasis marker. Saat kamera HP diarahkan ke kode QR, muncul **Guntara, Penjaga Badai**: karakter orisinal dengan rambut awan, kain bermotif kawung, dan hiasan punggung yang terinspirasi busana wayang. Sentuh dia, dan petir menyambar tombaknya.
 
-| Marker terdeteksi | Planet disentuh |
-|---|---|
-| ![Tata surya di atas marker](docs/muncul.png) | ![Info Jupiter](docs/info.png) |
+| QR terdeteksi | Disentuh | QR tegak (di layar) |
+|---|---|---|
+| ![Guntara di atas QR](docs/muncul.png) | ![Petir menyambar](docs/petir.png) | ![QR tegak](docs/tegak.png) |
 
 *Gambar di atas diambil dari XR Simulation di Unity Editor.*
 
 ## Teknologi
 - Unity 6000.6.3f1, Built-In Render Pipeline
 - AR Foundation 6.6.2 (`ARTrackedImageManager`), ARKit (iOS), ARCore (Android)
-- Tekstur planet dibuat secara prosedural dengan Python (`Tools/buat_tekstur.py`)
+- Model 3D dibuat dengan Python di Blender (`Tools/buat_guntara.py`)
 
 ## Cara mencoba
-1. Cetak [marker](docs/marker.jpg) dengan ukuran **20 × 20 cm** (garis skala di gambar harus tepat 40 mm).
+1. Cetak `Assets/Marker/MarkerQR.png` dengan ukuran 10 × 10 cm, atau tampilkan di layar lain.
 2. Pasang aplikasinya, buka, dan izinkan akses kamera.
-3. Arahkan kamera ke marker dari jarak sekitar 40–60 cm, lalu sentuh salah satu planet.
+3. Arahkan kamera ke QR dari jarak sekitar 30-50 cm, lalu sentuh Guntara.
 
-Kalau ukuran cetaknya lain, ubah *Physical Size* di `Assets/Marker/PustakaMarker.asset`.
+QR dikenali sebagai gambar (image tracking), jadi QR lain tidak akan memunculkan Guntara.
 
 ## Struktur
 - `Assets/Scenes/ARMarker.unity`: scene utama
-- `Assets/Scripts/PengaturMarker.cs`: petunjuk, deteksi marker, dan sentuhan planet
-- `Assets/Scripts/Orbit.cs`: revolusi dan rotasi planet
-- `Assets/Editor/BuatProjek.cs`: menyusun ulang scene, prefab, dan pengaturan secara otomatis
+- `Assets/Scripts/PengaturMarker.cs`: petunjuk, deteksi marker, dan sentuhan
+- `Assets/Scripts/Guntara.cs`: animasi karakter dan petir
+- `Assets/Scripts/BerdiriTegak.cs`: karakter tetap tegak walau marker di dinding atau layar
+- `Assets/Editor/BuatProjek.cs`: menyusun ulang scene, prefab, dan pengaturan
 - `Assets/Tests/UjiDeteksiMarker.cs`: uji otomatis di XR Simulation
 
 ## Build
 - **Android**: menu **Build > Android (APK)** di Unity.
 - **iOS**: menu **Build > iOS (project Xcode)**, lalu kompilasi dengan Xcode atau workflow `build-ipa.yml`.
-
-Marker: `marker_aruco_optitrack_vuforia` dari materi kuliah. Jarak dan ukuran planet disederhanakan, tidak sesuai skala.

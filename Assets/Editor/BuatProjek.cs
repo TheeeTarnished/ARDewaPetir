@@ -19,28 +19,8 @@ using UnityEngine.XR.Simulation;
 
 public static class BuatProjek
 {
-    const float LebarMarker = 0.2f; // 600 px, skala cetak 40 mm = 120 px -> 200 mm
+    const float LebarMarker = 0.1f; // QR dicetak 10 x 10 cm (termasuk tepi putih)
     const string ScenePath = "Assets/Scenes/ARMarker.unity";
-
-    class P
-    {
-        public string nama, fakta; public float jarak, jari, revolusi, rotasi, miring;
-        public P(string n, float j, float r, float rev, float rot, float m, string f)
-        { nama = n; jarak = j; jari = r; revolusi = rev; rotasi = rot; miring = m; fakta = f; }
-    }
-
-    // Jarak & ukuran disederhanakan supaya muat di atas marker; urutan dan arah putar sesuai aslinya.
-    static readonly P[] Planet =
-    {
-        new P("Merkurius", .032f, .0032f, 5f, 12f, 0f, "Planet terkecil dan paling dekat dengan Matahari. Satu tahunnya hanya 88 hari Bumi."),
-        new P("Venus", .045f, .0050f, 8f, -16f, 3f, "Planet terpanas, sekitar 465 °C. Arah rotasinya berlawanan dengan kebanyakan planet."),
-        new P("Bumi", .061f, .0054f, 10f, 4f, 23f, "Satu-satunya planet yang diketahui memiliki kehidupan. Punya satu satelit alami, Bulan."),
-        new P("Mars", .078f, .0042f, 14f, 4f, 25f, "Disebut planet merah karena permukaannya mengandung besi oksida (karat)."),
-        new P("Jupiter", .097f, .0098f, 24f, 2f, 3f, "Planet terbesar. Bintik Merah Raksasanya adalah badai yang lebih besar dari Bumi."),
-        new P("Saturnus", .125f, .0080f, 34f, 2f, 27f, "Terkenal dengan cincinnya, yang sebagian besar tersusun dari bongkahan es."),
-        new P("Uranus", .150f, .0064f, 48f, -3f, 82f, "Porosnya miring sekitar 98°, sehingga planet ini seperti berputar sambil rebahan."),
-        new P("Neptunus", .168f, .0062f, 60f, 3f, 28f, "Planet terjauh dari Matahari. Satu tahunnya sekitar 165 tahun Bumi."),
-    };
 
     static Font Huruf => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
@@ -49,7 +29,7 @@ public static class BuatProjek
         AturTekstur();
         AturPlayerDanXR();
         var pustaka = BuatPustakaMarker();
-        var prefab = BuatTataSurya();
+        var prefab = BuatGuntara();
         BuatScene(pustaka, prefab);
         BuatLingkunganSimulasi();
         AssetDatabase.SaveAssets();
@@ -59,12 +39,7 @@ public static class BuatProjek
     static void AturTekstur()
     {
         AssetDatabase.Refresh();
-        foreach (var f in new[] { "Cahaya", "CincinSaturnus" })
-        {
-            var ti = (TextureImporter)AssetImporter.GetAtPath($"Assets/Textures/{f}.png");
-            ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.SaveAndReimport();
-        }
-        var m = (TextureImporter)AssetImporter.GetAtPath("Assets/Marker/Marker.jpg");
+        var m = (TextureImporter)AssetImporter.GetAtPath("Assets/Marker/MarkerQR.png");
         m.npotScale = TextureImporterNPOTScale.None; m.isReadable = true; m.mipmapEnabled = false;
         m.textureCompression = TextureImporterCompression.Uncompressed; m.SaveAndReimport();
     }
@@ -72,12 +47,12 @@ public static class BuatProjek
     static void AturPlayerDanXR()
     {
         PlayerSettings.companyName = "TheeeTarnished";
-        PlayerSettings.productName = "AR Tata Surya";
+        PlayerSettings.productName = "AR Guntara";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
         PlayerSettings.colorSpace = ColorSpace.Linear;
         foreach (var t in new[] { NamedBuildTarget.iOS, NamedBuildTarget.Android })
         {
-            PlayerSettings.SetApplicationIdentifier(t, "com.theeetarnished.artatasurya");
+            PlayerSettings.SetApplicationIdentifier(t, "com.theeetarnished.arguntara");
             PlayerSettings.SetScriptingBackend(t, ScriptingImplementation.IL2CPP);
         }
         // Wajib ada SEBELUM build batch; tanpa ini plugin ARKit dan gambar marker tidak ikut ke project Xcode.
@@ -121,8 +96,8 @@ public static class BuatProjek
         var lib = ScriptableObject.CreateInstance<XRReferenceImageLibrary>();
         AssetDatabase.CreateAsset(lib, path);
         lib.Add();
-        lib.SetTexture(0, AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Marker/Marker.jpg"), true);
-        lib.SetName(0, "MarkerTataSurya");
+        lib.SetTexture(0, AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Marker/MarkerQR.png"), true);
+        lib.SetName(0, "MarkerQR");
         lib.SetSpecifySize(0, true);
         lib.SetSize(0, new Vector2(LebarMarker, LebarMarker));
         EditorUtility.SetDirty(lib);
@@ -146,110 +121,67 @@ public static class BuatProjek
         var t = new GameObject(nama).transform; t.SetParent(induk, false); t.localPosition = pos; return t;
     }
 
-    static Transform Bola(string nama, Transform induk, Vector3 pos, float jari, Material mat)
+    // nama material di Guntara.fbx -> (warna, kilap, emisi)
+    static readonly Dictionary<string, (Color warna, float kilap, float emisi)> Warna = new()
     {
-        var g = GameObject.CreatePrimitive(PrimitiveType.Sphere); g.name = nama;
-        g.transform.SetParent(induk, false); g.transform.localPosition = pos; g.transform.localScale = Vector3.one * jari * 2;
-        var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
-        g.GetComponent<SphereCollider>().radius = Mathf.Max(.5f, .008f / (jari * 2)); // planet kecil tetap mudah disentuh
-        return g.transform;
-    }
+        ["Kulit"] = (new Color(.74f, .52f, .38f), .25f, 0), ["Zirah"] = (new Color(.10f, .46f, .48f), .65f, 0),
+        ["Emas"] = (new Color(.95f, .72f, .25f), .7f, .08f), ["Awan"] = (new Color(.42f, .41f, .62f), .1f, 0),
+        ["AwanTerang"] = (new Color(.66f, .67f, .84f), .1f, 0), ["Gelap"] = (new Color(.14f, .12f, .20f), .3f, 0),
+        ["Petir"] = (new Color(.45f, .93f, 1f), .5f, .9f), ["Kayu"] = (new Color(.44f, .28f, .20f), .3f, 0),
+        ["Putih"] = (Color.white, .5f, 0), ["Kain"] = (Color.white, .1f, 0),
+    };
 
-    static void Info(Transform t, string nama, string fakta)
-    { var i = t.gameObject.AddComponent<InfoPlanet>(); i.nama = nama; i.fakta = fakta; }
-
-    static void Label(Transform induk, Transform target, string teks, float tinggi)
+    static GameObject BuatGuntara()
     {
-        var t = Kosong("Label " + teks, induk);
-        var tm = t.gameObject.AddComponent<TextMesh>();
-        tm.text = teks; tm.font = Huruf; tm.fontSize = 60; tm.characterSize = .0017f; tm.anchor = TextAnchor.LowerCenter;
-        tm.color = Color.white; t.GetComponent<MeshRenderer>().sharedMaterial = Huruf.material;
-        t.GetComponent<MeshRenderer>().sortingOrder = 2;
-        // bayangan hitam agar tulisan terbaca di atas marker yang ramai
-        foreach (var geser in new[] { new Vector3(.0005f, -.0005f), new Vector3(-.0005f, .0005f), new Vector3(.0005f, .0005f), new Vector3(-.0005f, -.0005f) })
+        AssetDatabase.Refresh();
+        var bahan = Warna.ToDictionary(w => w.Key, w => Mat(w.Key, "Standard", w.Key == "Kain" ? "Kawung" : null, m =>
         {
-            var b = Kosong("Bayangan", t, geser); var tb = b.gameObject.AddComponent<TextMesh>();
-            tb.text = teks; tb.font = Huruf; tb.fontSize = 60; tb.characterSize = .0017f; tb.anchor = TextAnchor.LowerCenter; tb.color = new Color(0, 0, 0, .85f);
-            var rb = b.GetComponent<MeshRenderer>(); rb.sharedMaterial = Huruf.material; rb.sortingOrder = 1;
-        }
-        var h = t.gameObject.AddComponent<HadapKamera>(); h.target = target; h.tinggi = tinggi;
-    }
+            m.color = w.Value.warna; m.SetFloat("_Glossiness", w.Value.kilap);
+            if (w.Value.emisi > 0) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", w.Value.warna * w.Value.emisi); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+        }));
 
-    static GameObject BuatTataSurya()
-    {
-        var root = new GameObject("TataSurya").transform;
-        root.gameObject.AddComponent<MunculPerlahan>();
-        var pusat = Kosong("Pusat", root, new Vector3(0, .05f, 0)); // melayang 5 cm di atas marker
+        var root = new GameObject("GuntaraAR").transform;
+        var muncul = Kosong("Muncul", root); muncul.gameObject.AddComponent<MunculPerlahan>();
+        muncul.gameObject.AddComponent<BerdiriTegak>(); // di anak, karena posisi root diatur oleh pelacak marker
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Model/Guntara.fbx"));
+        model.name = "Guntara"; var tm = model.transform; tm.SetParent(muncul, false);
+        const float skala = .085f; // tinggi sekitar 16 cm
+        tm.localScale = Vector3.one * skala; tm.localPosition = new Vector3(0, .022f, 0);
+        tm.localRotation = Quaternion.Euler(0, 180, 0); // menghadap sisi bawah marker, ke arah pengguna
 
-        var matahari = Bola("Matahari", pusat, Vector3.zero, .019f, Mat("Matahari", "Unlit/Texture", "Matahari"));
-        Info(matahari, "Matahari", "Bintang di pusat tata surya. Massanya sekitar 99,8% dari seluruh massa tata surya.");
-        var putar = pusat.gameObject.AddComponent<Orbit>(); putar.detikRevolusi = 0; putar.planet = matahari; putar.detikRotasi = 25;
-
-        var cahaya = Kosong("Cahaya", pusat).gameObject.AddComponent<Light>();
-        cahaya.type = LightType.Point; cahaya.range = 3f; cahaya.intensity = 1.6f; cahaya.color = new Color(1f, .96f, .88f); cahaya.renderMode = LightRenderMode.ForcePixel;
-
-        var kilau = GameObject.CreatePrimitive(PrimitiveType.Quad); kilau.name = "Kilau"; UnityEngine.Object.DestroyImmediate(kilau.GetComponent<Collider>());
-        kilau.transform.SetParent(pusat, false); kilau.transform.localScale = Vector3.one * .085f;
-        kilau.GetComponent<MeshRenderer>().sharedMaterial = Mat("Kilau", "Legacy Shaders/Particles/Additive", "Cahaya", m => m.SetColor("_TintColor", new Color(.5f, .5f, .5f, .35f)));
-        kilau.AddComponent<HadapKamera>();
-
-        var matGaris = Mat("GarisOrbit", "Sprites/Default");
-        var rng = new System.Random(7);
-        for (int i = 0; i < Planet.Length; i++)
+        foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
         {
-            var p = Planet[i];
-            var garis = Kosong("Garis " + p.nama, pusat).gameObject.AddComponent<LineRenderer>();
-            garis.useWorldSpace = false; garis.loop = true; garis.positionCount = 96; garis.widthMultiplier = .0006f; garis.sharedMaterial = matGaris;
-            garis.startColor = garis.endColor = new Color(1, 1, 1, .55f); garis.shadowCastingMode = ShadowCastingMode.Off;
-            for (int k = 0; k < 96; k++) { float a = k / 96f * Mathf.PI * 2; garis.SetPosition(k, new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * p.jarak); }
-
-            var poros = Kosong("Orbit " + p.nama, pusat);
-            poros.localRotation = Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0);
-            var miring = Kosong("Kemiringan", poros, new Vector3(p.jarak, 0, 0)); miring.localRotation = Quaternion.Euler(0, 0, -p.miring);
-            var planet = Bola(p.nama, miring, Vector3.zero, p.jari, Mat(p.nama, "Standard", p.nama, m => { m.SetFloat("_Glossiness", .1f); }));
-            Info(planet, p.nama, p.fakta);
-            var o = poros.gameObject.AddComponent<Orbit>(); o.planet = planet; o.detikRevolusi = p.revolusi; o.detikRotasi = p.rotasi;
-
-            if (p.nama == "Bumi")
-            {
-                var porosBulan = Kosong("Orbit Bulan", poros, new Vector3(p.jarak, 0, 0));
-                var bulan = Bola("Bulan", porosBulan, new Vector3(.0098f, 0, 0), .0015f, Mat("Bulan", "Standard", "Bulan", m => m.SetFloat("_Glossiness", 0)));
-                UnityEngine.Object.DestroyImmediate(bulan.GetComponent<Collider>());
-                porosBulan.gameObject.AddComponent<Orbit>().detikRevolusi = 3f;
-            }
-            if (p.nama == "Saturnus")
-            {
-                var c = new GameObject("Cincin", typeof(MeshFilter), typeof(MeshRenderer)); c.transform.SetParent(miring, false);
-                c.GetComponent<MeshFilter>().sharedMesh = MeshCincin(p.jari * 1.25f, p.jari * 2.2f);
-                c.GetComponent<MeshRenderer>().sharedMaterial = Mat("CincinSaturnus", "Sprites/Default", "CincinSaturnus");
-            }
-            Label(root, planet, p.nama, p.jari + .003f);
+            r.sharedMaterials = r.sharedMaterials.Select(m => bahan[m.name]).ToArray();
+            r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
         }
-        Label(root, matahari, "Matahari", .023f);
+        var kotak = model.AddComponent<BoxCollider>(); kotak.center = new Vector3(0, .75f, 0); kotak.size = new Vector3(1f, 1.9f, .8f);
 
-        var prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, "Assets/Prefabs/TataSurya.prefab");
+        Transform Bagian(string n) => tm.GetComponentsInChildren<Transform>().First(t => t.name == n);
+        var g = model.AddComponent<Guntara>();
+        g.badan = Bagian("Badan"); g.kepala = Bagian("Kepala"); g.lenganKiri = Bagian("LenganKiri"); g.lenganKanan = Bagian("LenganKanan");
+        var mesh = g.lenganKanan.GetComponent<MeshFilter>().sharedMesh;
+        g.ujungTombak = Kosong("UjungTombak", g.lenganKanan, mesh.vertices.OrderByDescending(v => v.y).First());
+
+        var matKilat = Mat("Kilat", "Sprites/Default");
+        g.kilat = Enumerable.Range(0, 3).Select(i =>
+        {
+            var l = Kosong("Kilat " + (i + 1), tm).gameObject.AddComponent<LineRenderer>();
+            l.useWorldSpace = true; l.positionCount = 14; l.sharedMaterial = matKilat; l.numCornerVertices = 2; l.shadowCastingMode = ShadowCastingMode.Off;
+            l.startColor = l.endColor = i == 0 ? Color.white : new Color(.45f, .93f, 1f, .85f); return l;
+        }).ToArray();
+        g.cahayaKilat = Kosong("CahayaKilat", g.ujungTombak).gameObject.AddComponent<Light>();
+        g.cahayaKilat.type = LightType.Point; g.cahayaKilat.range = .5f; g.cahayaKilat.intensity = 2.5f; g.cahayaKilat.color = new Color(.6f, .92f, 1f);
+        g.suara = model.AddComponent<AudioSource>(); g.suara.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Guntur.wav"); g.suara.playOnAwake = false; g.suara.spatialBlend = 0;
+
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, "Assets/Prefabs/GuntaraAR.prefab");
         UnityEngine.Object.DestroyImmediate(root.gameObject);
         return prefab;
-    }
-
-    static Mesh MeshCincin(float dalam, float luar)
-    {
-        const int n = 72; var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>(); var w = new List<Color>();
-        for (int i = 0; i <= n; i++)
-        {
-            float a = i / (float)n * Mathf.PI * 2; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-            v.Add(d * dalam); v.Add(d * luar); uv.Add(new Vector2(0, .5f)); uv.Add(new Vector2(1, .5f)); w.Add(Color.white); w.Add(Color.white);
-            if (i < n) { int k = i * 2; t.AddRange(new[] { k, k + 1, k + 2, k + 1, k + 3, k + 2 }); }
-        }
-        var m = new Mesh { name = "Cincin" }; m.SetVertices(v); m.SetUVs(0, uv); m.SetColors(w); m.SetTriangles(t, 0); m.RecalculateBounds();
-        AssetDatabase.DeleteAsset("Assets/Prefabs/Cincin.asset"); AssetDatabase.CreateAsset(m, "Assets/Prefabs/Cincin.asset");
-        return m;
     }
 
     static void BuatScene(XRReferenceImageLibrary pustaka, GameObject prefab)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(.62f, .63f, .68f);
+        RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(.50f, .51f, .56f);
         RenderSettings.skybox = null; RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
 
         if (!EditorApplication.ExecuteMenuItem("GameObject/XR/AR Session")) throw new Exception("AR Session gagal dibuat");
@@ -261,16 +193,19 @@ public static class BuatProjek
         var mgr = origin.gameObject.AddComponent<ARTrackedImageManager>();
         mgr.referenceLibrary = pustaka; mgr.trackedImagePrefab = prefab; mgr.requestedMaxNumberOfMovingImages = 1;
 
+        var lampu = new GameObject("Lampu").AddComponent<Light>(); lampu.type = LightType.Directional; lampu.intensity = .95f;
+        lampu.color = new Color(1f, .97f, .92f); lampu.transform.rotation = Quaternion.Euler(48, 28, 0);
+
         // UI
         var canvas = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
         var sc = canvas.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1080, 1920);
-        var petunjuk = Panel(canvas.transform, "PanelPetunjuk", 1f, -220, 150, out var tp); tp.text = "Arahkan kamera ke marker"; tp.alignment = TextAnchor.MiddleCenter;
-        var info = Panel(canvas.transform, "PanelInfo", 0f, 220, 330, out var ti); info.SetActive(false);
+        var petunjuk = Panel(canvas.transform, "PanelPetunjuk", 1f, -220, 150, out var tp); tp.text = "Arahkan kamera ke kode QR"; tp.alignment = TextAnchor.MiddleCenter;
+        var info = Panel(canvas.transform, "PanelInfo", 0f, 220, 330, out var ti); ti.text = "<b>Guntara, Penjaga Badai</b>\nPenjaga langit yang lahir dari awan badai. Tombaknya memanggil petir setiap kali kamu menyentuhnya."; info.SetActive(false);
 
         var g = new GameObject("PengaturMarker"); g.SetActive(false);
         var pm = g.AddComponent<PengaturMarker>();
-        pm.trackedImageManager = mgr; pm.kamera = origin.Camera; pm.panelPetunjuk = petunjuk; pm.panelInfo = info; pm.teksInfo = ti;
+        pm.trackedImageManager = mgr; pm.kamera = origin.Camera; pm.panelPetunjuk = petunjuk; pm.panelInfo = info;
         g.SetActive(true);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -296,7 +231,7 @@ public static class BuatProjek
         Directory.CreateDirectory("Assets/Simulasi"); AssetDatabase.Refresh();
         var root = new GameObject("MejaMarker"); var env = root.AddComponent(typeof(SimulationLoader).Assembly.GetType("UnityEngine.XR.Simulation.SimulationEnvironment"));
         var so = new SerializedObject(env);
-        so.FindProperty("m_CameraStartingPose").FindPropertyRelative("position").vector3Value = new Vector3(0, .42f, -.40f);
+        so.FindProperty("m_CameraStartingPose").FindPropertyRelative("position").vector3Value = new Vector3(0, .37f, -.33f);
         so.FindProperty("m_CameraStartingPose").FindPropertyRelative("rotation").quaternionValue = Quaternion.Euler(43, 0, 0);
         so.FindProperty("m_CameraMovementBounds").boundsValue = new Bounds(Vector3.up, Vector3.one * 4);
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -305,7 +240,7 @@ public static class BuatProjek
         var mm = Mat("Meja", "Unlit/Color", null, m => m.color = new Color(.36f, .27f, .20f)); meja.GetComponent<MeshRenderer>().sharedMaterial = mm;
         var img = new GameObject("Marker", typeof(MeshFilter), typeof(MeshRenderer)); img.transform.SetParent(root.transform);
         var sti = img.AddComponent<SimulatedTrackedImage>(); var s2 = new SerializedObject(sti);
-        s2.FindProperty("m_Image").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Marker/Marker.jpg");
+        s2.FindProperty("m_Image").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Marker/MarkerQR.png");
         s2.FindProperty("m_ImagePhysicalSizeMeters").vector2Value = new Vector2(LebarMarker, LebarMarker);
         s2.ApplyModifiedProperties();
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/Simulasi/MejaMarker.prefab");

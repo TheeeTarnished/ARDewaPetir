@@ -7,7 +7,7 @@ public static class BuildProjek
     public static void IOS() => Jalankan("Build_iOS", BuildTarget.iOS);
 
     [MenuItem("Build/Android (APK)")]
-    public static void Android() => Jalankan("ARTataSurya.apk", BuildTarget.Android);
+    public static void Android() => Jalankan("ARGuntara.apk", BuildTarget.Android);
 
     static void Jalankan(string keluaran, BuildTarget target)
     {

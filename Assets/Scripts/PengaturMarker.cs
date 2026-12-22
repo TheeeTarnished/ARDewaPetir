@@ -1,10 +1,9 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 
-/// Menampilkan petunjuk sampai marker terdeteksi, lalu menampilkan info planet yang disentuh.
+/// Menampilkan petunjuk sampai marker terdeteksi, lalu menampilkan info tokoh saat disentuh.
 /// Objek 3D-nya sendiri dimunculkan oleh ARTrackedImageManager (Tracked Image Prefab).
 public class PengaturMarker : MonoBehaviour
 {
@@ -12,7 +11,6 @@ public class PengaturMarker : MonoBehaviour
     public Camera kamera;
     public GameObject panelPetunjuk;
     public GameObject panelInfo;
-    public Text teksInfo;
 
     void OnEnable() => trackedImageManager.trackablesChanged.AddListener(SaatMarkerBerubah);
     void OnDisable() => trackedImageManager.trackablesChanged.RemoveListener(SaatMarkerBerubah);
@@ -23,7 +21,7 @@ public class PengaturMarker : MonoBehaviour
         foreach (var marker in trackedImageManager.trackables)
         {
             // Limited = marker lepas dari pandangan kamera. Objek tetap ditampilkan di posisi
-            // terakhirnya supaya planet bisa dilihat dari dekat.
+            // terakhirnya supaya tokohnya bisa dilihat dari dekat.
             bool tampil = marker.trackingState != TrackingState.None;
             marker.gameObject.SetActive(tampil);
             adaObjek |= tampil;
@@ -38,16 +36,16 @@ public class PengaturMarker : MonoBehaviour
     {
         var pointer = Pointer.current;
         if (pointer != null && pointer.press.wasPressedThisFrame)
-            PilihPlanet(pointer.position.ReadValue());
+            Sentuh(pointer.position.ReadValue());
     }
 
-    public void PilihPlanet(Vector2 posisiLayar)
+    public void Sentuh(Vector2 posisiLayar)
     {
-        InfoPlanet info = null;
+        Guntara tokoh = null;
         if (Physics.Raycast(kamera.ScreenPointToRay(posisiLayar), out var kena))
-            info = kena.collider.GetComponent<InfoPlanet>();
+            tokoh = kena.collider.GetComponentInParent<Guntara>();
 
-        panelInfo.SetActive(info != null);
-        if (info != null) teksInfo.text = $"<b>{info.nama}</b>\n{info.fakta}";
+        panelInfo.SetActive(tokoh != null);
+        if (tokoh != null) tokoh.Sambar(true);
     }
 }
