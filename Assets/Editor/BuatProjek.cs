@@ -29,7 +29,7 @@ public static class BuatProjek
         AturTekstur();
         AturPlayerDanXR();
         var pustaka = BuatPustakaMarker();
-        var prefab = BuatGuntara();
+        var prefab = BuatDewaPetir();
         BuatScene(pustaka, prefab);
         BuatLingkunganSimulasi();
         AssetDatabase.SaveAssets();
@@ -47,7 +47,7 @@ public static class BuatProjek
     static void AturPlayerDanXR()
     {
         PlayerSettings.companyName = "TheeeTarnished";
-        PlayerSettings.productName = "AR Guntara";
+        PlayerSettings.productName = "AR Dewa Petir";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
         PlayerSettings.colorSpace = ColorSpace.Linear;
         foreach (var t in new[] { NamedBuildTarget.iOS, NamedBuildTarget.Android })
@@ -104,13 +104,12 @@ public static class BuatProjek
         return lib;
     }
 
-    static Material Mat(string nama, string shader, string tekstur = null, Action<Material> atur = null)
+    static Material Mat(string nama, string shader, Action<Material> atur = null)
     {
         var path = $"Assets/Materials/{nama}.mat";
         AssetDatabase.DeleteAsset(path);
         var s = Shader.Find(shader); if (s == null) throw new Exception("Shader hilang: " + shader);
         var m = new Material(s);
-        if (tekstur != null) m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Textures/{tekstur}.png");
         atur?.Invoke(m);
         AssetDatabase.CreateAsset(m, path);
         return m;
@@ -121,32 +120,46 @@ public static class BuatProjek
         var t = new GameObject(nama).transform; t.SetParent(induk, false); t.localPosition = pos; return t;
     }
 
-    // nama material di Guntara.fbx -> (warna, kilap, emisi)
-    static readonly Dictionary<string, (Color warna, float kilap, float emisi)> Warna = new()
+    // nama material di DewaPetir.fbx -> (warna sRGB, kilap); hanya Petir yang menyala
+    static readonly Dictionary<string, (int warna, float kilap)> Warna = new()
     {
-        ["Kulit"] = (new Color(.74f, .52f, .38f), .25f, 0), ["Zirah"] = (new Color(.10f, .46f, .48f), .65f, 0),
-        ["Emas"] = (new Color(.95f, .72f, .25f), .7f, .08f), ["Awan"] = (new Color(.42f, .41f, .62f), .1f, 0),
-        ["AwanTerang"] = (new Color(.66f, .67f, .84f), .1f, 0), ["Gelap"] = (new Color(.14f, .12f, .20f), .3f, 0),
-        ["Petir"] = (new Color(.45f, .93f, 1f), .5f, .9f), ["Kayu"] = (new Color(.44f, .28f, .20f), .3f, 0),
-        ["Putih"] = (Color.white, .5f, 0), ["Kain"] = (Color.white, .1f, 0),
+        ["Kulit"] = (0xD29A78, .3f),
+        ["Bibir"] = (0xA8604E, .3f),
+        ["Rambut"] = (0x8E3B1E, .35f),
+        ["RambutTerang"] = (0xAE5A2C, .35f),
+        ["Wol"] = (0x4E6340, .05f),
+        ["Pinggir"] = (0xD3A047, .15f),
+        ["Celana"] = (0x6E5B48, .05f),
+        ["Samak"] = (0x5A3520, .4f),
+        ["Bulu"] = (0x8D8378, .05f),
+        ["BuluTerang"] = (0xCFC6B6, .05f),
+        ["Besi"] = (0x7E858C, .65f),
+        ["Baja"] = (0xD5DCE2, .8f),
+        ["Perunggu"] = (0xBF8440, .65f),
+        ["Batu"] = (0x5E6268, .1f),
+        ["Petir"] = (0x8FE4FF, .5f),
+        ["Kayu"] = (0x6B452A, .25f),
+        ["Putih"] = (0xF2EEE8, .6f),
+        ["Iris"] = (0x4F7F6A, .7f),
+        ["Gelap"] = (0x1C1614, .5f),
     };
 
-    static GameObject BuatGuntara()
+    static GameObject BuatDewaPetir()
     {
         AssetDatabase.Refresh();
-        var bahan = Warna.ToDictionary(w => w.Key, w => Mat(w.Key, "Standard", w.Key == "Kain" ? "Kawung" : null, m =>
+        var bahan = Warna.ToDictionary(w => w.Key, w => Mat(w.Key, "Standard", m =>
         {
-            m.color = w.Value.warna; m.SetFloat("_Glossiness", w.Value.kilap);
-            if (w.Value.emisi > 0) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", w.Value.warna * w.Value.emisi); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+            int c = w.Value.warna; m.color = new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255); m.SetFloat("_Glossiness", w.Value.kilap);
+            if (w.Key == "Petir") { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", m.color * .9f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
         }));
 
-        var root = new GameObject("GuntaraAR").transform;
+        var root = new GameObject("DewaPetirAR").transform;
         var muncul = Kosong("Muncul", root); muncul.gameObject.AddComponent<MunculPerlahan>();
         muncul.gameObject.AddComponent<BerdiriTegak>(); // di anak, karena posisi root diatur oleh pelacak marker
-        var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Model/Guntara.fbx"));
-        model.name = "Guntara"; var tm = model.transform; tm.SetParent(muncul, false);
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Model/DewaPetir.fbx"));
+        model.name = "DewaPetir"; var tm = model.transform; tm.SetParent(muncul, false);
         const float skala = .085f; // tinggi sekitar 16 cm
-        tm.localScale = Vector3.one * skala; tm.localPosition = new Vector3(0, .022f, 0);
+        tm.localScale = Vector3.one * skala; tm.localPosition = new Vector3(0, .0105f, 0); // alas batu menempel di marker
         tm.localRotation = Quaternion.Euler(0, 180, 0); // menghadap sisi bawah marker, ke arah pengguna
 
         foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
@@ -154,13 +167,13 @@ public static class BuatProjek
             r.sharedMaterials = r.sharedMaterials.Select(m => bahan[m.name]).ToArray();
             r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
         }
-        var kotak = model.AddComponent<BoxCollider>(); kotak.center = new Vector3(0, .75f, 0); kotak.size = new Vector3(1f, 1.9f, .8f);
+        var kotak = model.AddComponent<BoxCollider>(); kotak.center = new Vector3(0, .95f, 0); kotak.size = new Vector3(1.3f, 2.1f, .9f);
 
         Transform Bagian(string n) => tm.GetComponentsInChildren<Transform>().First(t => t.name == n);
-        var g = model.AddComponent<Guntara>();
-        g.badan = Bagian("Badan"); g.kepala = Bagian("Kepala"); g.lenganKiri = Bagian("LenganKiri"); g.lenganKanan = Bagian("LenganKanan");
+        var g = model.AddComponent<DewaPetir>();
+        g.kepala = Bagian("Kepala"); g.lenganKiri = Bagian("LenganKiri"); g.lenganKanan = Bagian("LenganKanan");
         var mesh = g.lenganKanan.GetComponent<MeshFilter>().sharedMesh;
-        g.ujungTombak = Kosong("UjungTombak", g.lenganKanan, mesh.vertices.OrderByDescending(v => v.y).First());
+        g.ujungPalu = Kosong("UjungPalu", g.lenganKanan, mesh.vertices.OrderByDescending(v => v.y).First());
 
         var matKilat = Mat("Kilat", "Sprites/Default");
         g.kilat = Enumerable.Range(0, 3).Select(i =>
@@ -169,11 +182,11 @@ public static class BuatProjek
             l.useWorldSpace = true; l.positionCount = 14; l.sharedMaterial = matKilat; l.numCornerVertices = 2; l.shadowCastingMode = ShadowCastingMode.Off;
             l.startColor = l.endColor = i == 0 ? Color.white : new Color(.45f, .93f, 1f, .85f); return l;
         }).ToArray();
-        g.cahayaKilat = Kosong("CahayaKilat", g.ujungTombak).gameObject.AddComponent<Light>();
+        g.cahayaKilat = Kosong("CahayaKilat", g.ujungPalu).gameObject.AddComponent<Light>();
         g.cahayaKilat.type = LightType.Point; g.cahayaKilat.range = .5f; g.cahayaKilat.intensity = 2.5f; g.cahayaKilat.color = new Color(.6f, .92f, 1f);
         g.suara = model.AddComponent<AudioSource>(); g.suara.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Guntur.wav"); g.suara.playOnAwake = false; g.suara.spatialBlend = 0;
 
-        var prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, "Assets/Prefabs/GuntaraAR.prefab");
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, "Assets/Prefabs/DewaPetirAR.prefab");
         UnityEngine.Object.DestroyImmediate(root.gameObject);
         return prefab;
     }
@@ -201,11 +214,10 @@ public static class BuatProjek
         canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
         var sc = canvas.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1080, 1920);
         var petunjuk = Panel(canvas.transform, "PanelPetunjuk", 1f, -220, 150, out var tp); tp.text = "Arahkan kamera ke kode QR"; tp.alignment = TextAnchor.MiddleCenter;
-        var info = Panel(canvas.transform, "PanelInfo", 0f, 220, 330, out var ti); ti.text = "<b>Guntara, Penjaga Badai</b>\nPenjaga langit yang lahir dari awan badai. Tombaknya memanggil petir setiap kali kamu menyentuhnya."; info.SetActive(false);
 
         var g = new GameObject("PengaturMarker"); g.SetActive(false);
         var pm = g.AddComponent<PengaturMarker>();
-        pm.trackedImageManager = mgr; pm.kamera = origin.Camera; pm.panelPetunjuk = petunjuk; pm.panelInfo = info;
+        pm.trackedImageManager = mgr; pm.kamera = origin.Camera; pm.panelPetunjuk = petunjuk;
         g.SetActive(true);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -237,7 +249,7 @@ public static class BuatProjek
         so.ApplyModifiedPropertiesWithoutUndo();
         var meja = GameObject.CreatePrimitive(PrimitiveType.Cube); meja.name = "Meja"; meja.transform.SetParent(root.transform);
         meja.transform.localPosition = new Vector3(0, -.021f, 0); meja.transform.localScale = new Vector3(1.4f, .04f, 1.1f);
-        var mm = Mat("Meja", "Unlit/Color", null, m => m.color = new Color(.36f, .27f, .20f)); meja.GetComponent<MeshRenderer>().sharedMaterial = mm;
+        var mm = Mat("Meja", "Unlit/Color", m => m.color = new Color(.36f, .27f, .20f)); meja.GetComponent<MeshRenderer>().sharedMaterial = mm;
         var img = new GameObject("Marker", typeof(MeshFilter), typeof(MeshRenderer)); img.transform.SetParent(root.transform);
         var sti = img.AddComponent<SimulatedTrackedImage>(); var s2 = new SerializedObject(sti);
         s2.FindProperty("m_Image").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Marker/MarkerQR.png");

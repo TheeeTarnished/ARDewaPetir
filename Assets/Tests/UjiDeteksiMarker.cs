@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.XR.ARFoundation;
 
-/// Menguji alur lengkap di XR Simulation: marker terdeteksi -> Guntara muncul -> disentuh, petir menyambar -> marker hilang.
+/// Menguji alur lengkap di XR Simulation: marker terdeteksi -> Dewa petir muncul -> disentuh, petir menyambar -> marker hilang.
 public class UjiDeteksiMarker
 {
     static IEnumerator Foto(string nama)
@@ -22,7 +22,7 @@ public class UjiDeteksiMarker
     }
 
     [UnityTest]
-    public IEnumerator QRMemunculkanGuntara()
+    public IEnumerator QRMemunculkanDewaPetir()
     {
         yield return SceneManager.LoadSceneAsync("ARMarker");
         yield return null;
@@ -46,20 +46,19 @@ public class UjiDeteksiMarker
             kameraSimulasi.InverseTransformPoint(asli.position)), .005f, "Posisi objek terhadap kamera harus sama dengan marker asli");
         yield return Foto("1_muncul");
 
-        var guntara = marker.transform.Find("Muncul/Guntara");
-        var kilat = guntara.GetComponentsInChildren<LineRenderer>();
+        var dewa = marker.transform.Find("Muncul/DewaPetir");
+        var kilat = dewa.GetComponentsInChildren<LineRenderer>();
         bool Menyala() { foreach (var k in kilat) if (k.enabled) return true; return false; }
         for (float t = 0; t < 4 && Menyala(); t += Time.deltaTime) yield return null; // tunggu petir otomatis selesai
         yield return new WaitForSeconds(1f);
 
-        // sentuh Guntara
+        // sentuh Dewa petir
         Physics.SyncTransforms();
-        GameObject.Find("PengaturMarker").SendMessage("Sentuh", (Vector2)Camera.main.WorldToScreenPoint(guntara.GetComponent<Collider>().bounds.center));
-        var info = GameObject.Find("PanelInfo");
-        Assert.IsNotNull(info, "Panel info harus muncul saat Guntara disentuh");
+        GameObject.Find("PengaturMarker").SendMessage("Sentuh", (Vector2)Camera.main.WorldToScreenPoint(dewa.GetComponent<Collider>().bounds.center));
         bool menyambar = false;
         for (float t = 0; t < 2 && !menyambar; t += Time.deltaTime) { yield return null; menyambar = Menyala(); }
         Assert.IsTrue(menyambar, "Petir harus menyambar setelah disentuh");
+        Assert.IsEmpty(Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None), "Tidak boleh ada teks di layar selama marker terlihat");
         yield return Foto("2_petir");
 
         // marker digeser: objek harus ikut
@@ -67,11 +66,11 @@ public class UjiDeteksiMarker
         yield return new WaitForSeconds(1f);
         Assert.Less(Vector3.Distance(marker.transform.position, asli.position), .005f, "Objek harus mengikuti marker yang digeser");
 
-        // marker di layar/dinding (tegak): Guntara tetap berdiri tegak dan menghadap ke arah marker menghadap
+        // marker di layar/dinding (tegak): Dewa petir tetap berdiri tegak dan menghadap ke arah marker menghadap
         asli.rotation = Quaternion.Euler(-90, 0, 0); asli.position = new Vector3(0, .1f, 0);
         yield return new WaitForSeconds(1f);
         Assert.Less(Vector3.Angle(marker.transform.up, Vector3.back), 2f);
-        Assert.Less(Vector3.Angle(guntara.up, Vector3.up), 2f, "Guntara harus tetap berdiri tegak");
+        Assert.Less(Vector3.Angle(dewa.up, Vector3.up), 2f, "Dewa petir harus tetap berdiri tegak");
         yield return Foto("3_tegak");
 
         // marker keluar dari pandangan kamera

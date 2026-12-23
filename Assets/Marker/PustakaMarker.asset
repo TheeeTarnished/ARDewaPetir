@@ -12,14 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 848409ee8ba454f42a5ddff137688a27, type: 3}
   m_Name: PustakaMarker
   m_EditorClassIdentifier: Unity.XR.ARSubsystems::UnityEngine.XR.ARSubsystems.XRReferenceImageLibrary
-  m_GuidLow: 5481167047332808659
-  m_GuidHigh: 2975667250064436133
+  m_GuidLow: 4901688756073009108
+  m_GuidHigh: 1717903667742986377
   m_DataStore:
     m_Storage: []
   m_Images:
   - m_SerializedGuid:
-      m_GuidLow: 5256106356172502144
-      m_GuidHigh: 7216233229524221874
+      m_GuidLow: 5527453960207414840
+      m_GuidHigh: 59525472485684409
     m_SerializedTextureGuid:
       m_GuidLow: 163295192312052121
       m_GuidHigh: 10888726727446603752

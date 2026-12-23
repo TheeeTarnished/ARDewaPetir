@@ -44,20 +44,20 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/ARGuntara.xcarchive" \
+            -archivePath "$RUNNER_TEMP/ARDewaPetir.xcarchive" \
             archive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|warning: .*il2cpp|\*\* ARCHIVE" || true
-          test -d "$RUNNER_TEMP/ARGuntara.xcarchive/Products/Applications"
+          test -d "$RUNNER_TEMP/ARDewaPetir.xcarchive/Products/Applications"
 
       - name: Package IPA
         run: |
           cd "$RUNNER_TEMP"
           mkdir -p Payload
-          cp -R ARGuntara.xcarchive/Products/Applications/*.app Payload/
+          cp -R ARDewaPetir.xcarchive/Products/Applications/*.app Payload/
           APP=$(ls -d Payload/*.app)
           # UnityRuntime is a static library merged into UnityFramework; Xcode still
           # embeds a leftover stub carrying Unity's signature, which iOS rejects
@@ -70,14 +70,14 @@ jobs:
             fi
           fi
           ls Payload "$APP/Frameworks"
-          zip -qry ARGuntara.ipa Payload
-          ls -lh ARGuntara.ipa
+          zip -qry ARDewaPetir.ipa Payload
+          ls -lh ARDewaPetir.ipa
 
       - name: Publish IPA to release "ipa"
         run: |
           gh release view ipa --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create ipa --repo "$GITHUB_REPOSITORY" --title "Unsigned IPA" --notes "Unsigned build. Sign and install with Sideloadly."
-          gh release upload ipa "$RUNNER_TEMP/ARGuntara.ipa" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload ipa "$RUNNER_TEMP/ARDewaPetir.ipa" --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Upload build log
         if: always()
